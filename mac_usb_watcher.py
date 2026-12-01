@@ -46,6 +46,7 @@ APP_IPA_MAP = {
 
 GIST_ID = ""
 GITHUB_TOKEN = ""
+INSTALLER_STYLE = None  # "command" — `install PATH` (версии 1.2.0+), "legacy" — `-i PATH` (версии до 1.1.1)
 APP_FOLDERS = {}  # id приложения -> папка из каталога в index.html
 
 
@@ -87,6 +88,30 @@ def check_tools():
             f"    {BREW_CMD}\n"
             "    (Homebrew ставится по инструкции с https://brew.sh)"
         )
+    style = detect_installer_style()
+    print("[*] ideviceinstaller: синтаксис " + ("install PATH (новая версия)" if style == "command" else "-i PATH (старая версия)"))
+
+
+def detect_installer_style():
+    """Определяет по справке, в какой форме установленная ideviceinstaller принимает команды."""
+    global INSTALLER_STYLE
+    if INSTALLER_STYLE is None:
+        code, out = run(["ideviceinstaller", "--help"], timeout=15)
+        INSTALLER_STYLE = "legacy" if code == 0 and "--install" in out else "command"
+    return INSTALLER_STYLE
+
+
+def install_command(udid, ipa_path):
+    # ключи идут до команды: на Mac аргументы после слова-команды уже не разбираются как ключи
+    if detect_installer_style() == "legacy":
+        return ["ideviceinstaller", "-u", udid, "-i", ipa_path]
+    return ["ideviceinstaller", "-u", udid, "install", ipa_path]
+
+
+def list_command(udid, bundle_id):
+    if detect_installer_style() == "legacy":
+        return ["ideviceinstaller", "-u", udid, "-l"]
+    return ["ideviceinstaller", "-u", udid, "-b", bundle_id, "list"]
 
 
 # ---------- Gist ----------
@@ -288,16 +313,47 @@ def install_ipa_to_device(ipa_path):
     if not ok:
         return False, note
 
-    code, out = run(["ideviceinstaller", "-u", udid, "-i", ipa_path], timeout=INSTALL_TIMEOUT)
+    code, out = run(install_command(udid, ipa_path), timeout=INSTALL_TIMEOUT)
     if code != 0:
         lines = [line.strip() for line in out.splitlines() if line.strip()]
         msg = " | ".join(lines[-3:])[-300:] or f"ideviceinstaller завершился с кодом {code}"
         if "signed resource has been added" in out.lower():
             msg += " (IPA изменён после скачивания — расшифрован или перепакован; такой по кабелю не ставится)"
         return False, msg
+
+    # программа установки отчитывается об успехе до того, как iPhone решит, принимать ли приложение
+    bundle_id = read_bundle_id(ipa_path)
+    if bundle_id:
+        print("[*] Проверяю по списку приложений, что оно появилось на iPhone…")
+        if is_app_installed(udid, bundle_id) is False:
+            return False, ("iPhone не принял приложение, хотя установка прошла без ошибок. "
+                           "Для IPA из App Store так бывает, когда вход в App Store на iPhone выполнен под другой учёткой")
     if kind == "enterprise":
         return True, "Если приложение не запускается, доверьте разработчика: Настройки → Основные → VPN и управление устройством"
     return True, ""
+
+
+def read_bundle_id(ipa_path):
+    """CFBundleIdentifier из Info.plist внутри IPA; None, если прочитать не удалось."""
+    try:
+        with zipfile.ZipFile(ipa_path) as archive:
+            name = next(n for n in archive.namelist() if APP_PLIST_RE.match(n))
+            return plistlib.loads(archive.read(name)).get("CFBundleIdentifier") or None
+    except Exception:
+        return None
+
+
+def is_app_installed(udid, bundle_id, attempts=5):
+    """Спрашивает у iPhone список приложений: True — bundle id есть, False — нет, None — список не получен."""
+    for attempt in range(attempts):
+        code, out = run(list_command(udid, bundle_id), timeout=30)
+        if code == 0:
+            if re.search(r"(?m)(?:^|, )" + re.escape(bundle_id) + r"(?:$|, )", out):
+                return True
+        elif attempt == attempts - 1:
+            return None
+        time.sleep(3)
+    return False
 
 
 # ---------- Команды ----------
@@ -415,6 +471,7 @@ def run_check():
     else:
         devices = list_devices()
         print(f"[+] Программы для работы с iPhone найдены; по кабелю подключено устройств: {len(devices)}")
+        print("[*] ideviceinstaller: синтаксис " + ("install PATH (новая версия)" if detect_installer_style() == "command" else "-i PATH (старая версия)"))
         if devices:
             print(f"    Состояние: {get_usb_state()}")
 
