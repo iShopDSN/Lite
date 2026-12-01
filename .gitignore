@@ -1,3 +1,8 @@
 # Служебные файлы macOS
 .DS_Store
 __MACOSX/
+
+# Локальное: токен, файлы .ipa и кэш Python — в репозиторий не попадают
+mac_config.json
+ipa/
+__pycache__/

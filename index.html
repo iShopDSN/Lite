@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none';">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'none';">
     <title>Магазин Приложений</title>
     <style>
         :root {
@@ -395,6 +395,71 @@
             margin-bottom: 10px;
         }
 
+        .section-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #fff;
+            margin-bottom: 8px;
+        }
+
+        .mac-box {
+            background: rgba(59, 130, 246, 0.10);
+            border: 1px solid rgba(59, 130, 246, 0.35);
+            border-radius: 12px;
+            padding: 12px;
+            margin-bottom: 14px;
+        }
+
+        .mac-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #93c5fd;
+            margin-bottom: 4px;
+        }
+
+        .mac-desc {
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+        }
+
+        .mac-status {
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-bottom: 10px;
+            min-height: 18px;
+        }
+
+        .mac-status[data-kind="ok"] { color: #6ee7b7; }
+        .mac-status[data-kind="warn"] { color: #fcd34d; }
+        .mac-status[data-kind="error"] { color: #fca5a5; }
+        .mac-status[data-kind="busy"] { color: #93c5fd; }
+
+        .btn[hidden] { display: none; }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: default;
+        }
+
+        .token-row {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .token-row[hidden] { display: none; }
+
+        .token-row .search-input {
+            flex: 1;
+            margin-bottom: 0;
+            min-width: 0;
+        }
+
+        .token-row .btn {
+            flex-shrink: 0;
+        }
+
         .toast {
             position: fixed;
             bottom: 24px;
@@ -576,6 +641,14 @@
             <b>Зачем нужна активационная ссылка?</b><br>
             Некоторые приложения загружаются под видом утилит. Переход по специальной ссылке активирует основной функционал сервиса.
         </p>
+        <p style="font-size:14px; color:var(--text-secondary); margin-bottom:10px;">
+            <b>Как получить токен GitHub?</b><br>
+            На github.com/settings/tokens создайте токен (fine-grained) только с правом <b>Gists: Read and write</b>. Токен хранится только в вашем браузере и нужен, чтобы отправлять команды на Mac.
+        </p>
+        <p style="font-size:14px; color:var(--text-secondary);">
+            <b>Как работает установка через Mac?</b><br>
+            На Mac должен быть запущен скрипт <b>mac_usb_watcher.py</b>, а iPhone подключён к нему кабелем с нажатым «Доверять». Сайт отправляет команду, Mac ставит выбранный .ipa и возвращает результат сюда.
+        </p>
     </div>
 </div>
 
@@ -591,6 +664,23 @@
     const STORAGE_KEY_BAL = "appstore_balance_v2";
     const STORAGE_KEY_OWNED = "appstore_owned_v2";
     const MAX_BALANCE = 10000000;
+
+    // Установка через Mac: сайт и mac_usb_watcher.py обмениваются командами через секретный GitHub Gist
+    const GIST_ID = "c92697b31e53faba30251cadca1f1038";
+    const GIST_STATUS_FILE = "lite_status.json";
+    const GIST_API = `https://api.github.com/gists/${GIST_ID}`;
+    const STORAGE_KEY_GIST_TOKEN = "appstore_gist_token_v1";
+    const MAC_POLL_MS = 2500;
+    const MAC_OFFLINE_MS = 90000;
+    const MAC_SILENT_MS = 45000;
+    const USB_TEXT = {
+        trusted: "iPhone подключён",
+        untrusted: "на iPhone нажмите «Доверять»",
+        disconnected: "iPhone не подключён к Macу"
+    };
+    let macPollTimer = null;
+    let macCommandId = null;
+    let macCommandSentAt = 0;
 
     // У всех 35 приложений подключен manifest.plist из соответствующих папок
     const RAW_APPS = [
@@ -893,6 +983,224 @@
         openInstallSheet(app);
     }
 
+    function getGistToken() {
+        try {
+            return localStorage.getItem(STORAGE_KEY_GIST_TOKEN) || "";
+        } catch (e) {
+            return "";
+        }
+    }
+
+    function saveGistToken(token) {
+        try {
+            if (token) {
+                localStorage.setItem(STORAGE_KEY_GIST_TOKEN, token);
+            } else {
+                localStorage.removeItem(STORAGE_KEY_GIST_TOKEN);
+            }
+        } catch (e) {}
+        refreshMacPanel();
+    }
+
+    function gistRequest(method, body) {
+        const init = {
+            method: method,
+            cache: "no-store",
+            headers: {
+                "Accept": "application/vnd.github+json",
+                "X-GitHub-Api-Version": "2022-11-28",
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${getGistToken()}`
+            }
+        };
+        if (body) init.body = JSON.stringify(body);
+        // параметр t и no-store обходят кэш: GitHub кэширует чтение гиста на 60 секунд
+        return fetch(`${GIST_API}?t=${Date.now()}`, init).then(res => {
+            if (res.status === 401 || res.status === 403 || res.status === 404) {
+                throw new Error("Токен GitHub не подходит: проверьте его и право Gists: Read and write");
+            }
+            if (!res.ok) {
+                throw new Error("GitHub ответил кодом " + res.status);
+            }
+            return res.json();
+        });
+    }
+
+    function readGistStatus() {
+        return gistRequest("GET").then(data => {
+            const file = data.files ? data.files[GIST_STATUS_FILE] : null;
+            const content = file ? (file.content || "") : "";
+            try {
+                return content ? JSON.parse(content) : {};
+            } catch (e) {
+                return {};
+            }
+        });
+    }
+
+    function writeGistStatus(status) {
+        return gistRequest("PATCH", { files: { [GIST_STATUS_FILE]: { content: JSON.stringify(status) } } });
+    }
+
+    function makeCommandId() {
+        if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+        return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+    }
+
+    function setMacStatus(kind, text) {
+        const box = document.getElementById("macStatus");
+        if (!box) return;
+        box.textContent = text;
+        box.dataset.kind = kind;
+    }
+
+    function stopMacPolling() {
+        clearInterval(macPollTimer);
+        macPollTimer = null;
+    }
+
+    function isMacOnline(st) {
+        return Boolean(st.ts) && (Date.now() - st.ts * 1000 < MAC_OFFLINE_MS);
+    }
+
+    function showMacIdle(st) {
+        if (!st.ts) {
+            setMacStatus("warn", "Mac ещё не выходил на связь — запустите на нём mac_usb_watcher.py");
+        } else if (!isMacOnline(st)) {
+            setMacStatus("warn", "Mac не в сети — запустите на нём mac_usb_watcher.py");
+        } else {
+            setMacStatus("ok", "Mac в сети: " + (USB_TEXT[st.state] || "уточняю состояние iPhone…"));
+        }
+    }
+
+    function showMacCommand(st) {
+        const silent = Date.now() - macCommandSentAt > MAC_SILENT_MS;
+        const noAnswer = "Mac не отвечает. Проверьте, что на Macе запущен скрипт и есть интернет.";
+        if (st.cmd_id !== macCommandId) {
+            setMacStatus(silent ? "warn" : "busy", silent ? noAnswer : "Команда отправлена, ждём Mac…");
+        } else if (st.cmd_status === "installed") {
+            finishMacCommand("ok", "Установлено ✓" + (st.cmd_note ? ". " + st.cmd_note : ""));
+        } else if (st.cmd_status === "error") {
+            finishMacCommand("error", "Не установлено: " + (st.cmd_error || "Mac сообщил об ошибке"));
+        } else if (st.cmd_status === "installing") {
+            setMacStatus("busy", "Устанавливаю… не отключайте кабель");
+        } else {
+            setMacStatus(silent ? "warn" : "busy", silent ? noAnswer : "Ждём Mac…");
+        }
+    }
+
+    function startMacPolling() {
+        stopMacPolling();
+        const tick = () => {
+            readGistStatus()
+                .then(st => (macCommandSentAt ? showMacCommand(st) : showMacIdle(st)))
+                .catch(err => setMacStatus("error", err.message));
+        };
+        tick();
+        macPollTimer = setInterval(tick, MAC_POLL_MS);
+    }
+
+    function finishMacCommand(kind, text) {
+        stopMacPolling();
+        macCommandSentAt = 0;
+        const btn = document.getElementById("macInstallBtn");
+        if (btn) btn.disabled = false;
+        setMacStatus(kind, text);
+    }
+
+    function sendMacInstall(appId, btn) {
+        macCommandId = makeCommandId();
+        macCommandSentAt = Date.now();
+        btn.disabled = true;
+        setMacStatus("busy", "Отправляю команду…");
+        writeGistStatus({ cmd: "install_app", cmd_id: macCommandId, app_id: appId, cmd_status: "pending" })
+            .then(() => startMacPolling())
+            .catch(err => finishMacCommand("error", err.message));
+    }
+
+    function refreshMacPanel() {
+        const btnInstall = document.getElementById("macInstallBtn");
+        const btnToken = document.getElementById("gistTokenToggleBtn");
+        const tokenRow = document.getElementById("tokenRow");
+        if (!btnInstall || !btnToken || !tokenRow) return;
+
+        const hasToken = Boolean(getGistToken());
+        btnInstall.hidden = !hasToken;
+        btnInstall.disabled = false;
+        btnToken.hidden = !hasToken;
+        tokenRow.hidden = hasToken;
+        document.getElementById("gistTokenInput").value = "";
+
+        if (hasToken) {
+            startMacPolling();
+        } else {
+            stopMacPolling();
+            setMacStatus("warn", "Нужен токен GitHub с правом Gists: Read and write (как получить — в FAQ). Он хранится только в этом браузере.");
+        }
+    }
+
+    function buildMacPanel(app) {
+        const box = document.createElement("div");
+        box.className = "mac-box";
+
+        const title = document.createElement("div");
+        title.className = "mac-title";
+        title.textContent = "Установка через Mac";
+
+        const desc = document.createElement("div");
+        desc.className = "mac-desc";
+        desc.textContent = "Подключите iPhone кабелем к Macу, где запущен mac_usb_watcher.py, и нажмите на телефоне «Доверять».";
+
+        const status = document.createElement("div");
+        status.className = "mac-status";
+        status.id = "macStatus";
+
+        const btnInstall = document.createElement("button");
+        btnInstall.type = "button";
+        btnInstall.className = "btn btn-success";
+        btnInstall.id = "macInstallBtn";
+        btnInstall.dataset.action = "mac-install";
+        btnInstall.dataset.id = app.id;
+        btnInstall.textContent = "Установить на iPhone";
+
+        const btnToken = document.createElement("button");
+        btnToken.type = "button";
+        btnToken.className = "btn btn-secondary btn-sm";
+        btnToken.id = "gistTokenToggleBtn";
+        btnToken.dataset.action = "gist-token-toggle";
+        btnToken.textContent = "Сменить токен";
+
+        const tokenRow = document.createElement("div");
+        tokenRow.className = "token-row";
+        tokenRow.id = "tokenRow";
+
+        const tokenInput = document.createElement("input");
+        tokenInput.type = "password";
+        tokenInput.className = "search-input";
+        tokenInput.id = "gistTokenInput";
+        tokenInput.placeholder = "Токен GitHub";
+        tokenInput.autocomplete = "off";
+        tokenInput.autocapitalize = "off";
+        tokenInput.spellcheck = false;
+
+        const tokenSave = document.createElement("button");
+        tokenSave.type = "button";
+        tokenSave.className = "btn btn-secondary btn-sm";
+        tokenSave.dataset.action = "gist-token-save";
+        tokenSave.textContent = "Сохранить";
+
+        tokenRow.appendChild(tokenInput);
+        tokenRow.appendChild(tokenSave);
+
+        box.appendChild(title);
+        box.appendChild(desc);
+        box.appendChild(status);
+        box.appendChild(btnInstall);
+        box.appendChild(btnToken);
+        box.appendChild(tokenRow);
+        return box;
+    }
+
     function openInstallSheet(app) {
         document.getElementById("installModalTitle").textContent = app.name;
         const body = document.getElementById("installModalBody");
@@ -900,12 +1208,19 @@
 
         const pIntro = document.createElement("p");
         pIntro.style.cssText = "font-size: 14px; color: var(--text-secondary); margin-bottom: 12px;";
-        pIntro.textContent = "Нажмите кнопку ниже в браузере Safari на iPhone, чтобы запустить прямую установку IPA:";
+        pIntro.textContent = "Выберите способ установки:";
         body.appendChild(pIntro);
+
+        body.appendChild(buildMacPanel(app));
 
         const manifestUrl = getManifestUrl(app.folder);
 
         if (manifestUrl) {
+            const otaTitle = document.createElement("div");
+            otaTitle.className = "section-title";
+            otaTitle.textContent = "Прямая установка из Safari";
+            body.appendChild(otaTitle);
+
             const linkOta = document.createElement("a");
             linkOta.className = "btn btn-success";
             linkOta.style.marginBottom = "10px";
@@ -951,6 +1266,7 @@
             body.appendChild(actBox);
         }
 
+        refreshMacPanel();
         openModal("installModal");
     }
 
@@ -962,6 +1278,7 @@
     document.addEventListener("click", (e) => {
         if (e.target.classList && e.target.classList.contains("modal-overlay")) {
             e.target.classList.remove("open");
+            if (e.target.id === "installModal") stopMacPolling();
             return;
         }
 
@@ -975,6 +1292,14 @@
             openModal(target.dataset.target);
         } else if (action === "close-modal") {
             closeModal(target.dataset.target);
+            if (target.dataset.target === "installModal") stopMacPolling();
+        } else if (action === "mac-install") {
+            sendMacInstall(target.dataset.id, target);
+        } else if (action === "gist-token-save") {
+            saveGistToken(document.getElementById("gistTokenInput").value.trim());
+        } else if (action === "gist-token-toggle") {
+            document.getElementById("tokenRow").hidden = false;
+            document.getElementById("gistTokenInput").focus();
         } else if (action === "set-cat") {
             currentCategory = target.dataset.cat;
             document.querySelectorAll(".cat-btn").forEach(b => b.classList.remove("active"));
