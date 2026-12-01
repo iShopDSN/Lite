@@ -201,6 +201,7 @@ def find_ipa_file(app_id):
 # ---------- iPhone ----------
 
 UDID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{16}$|^[0-9a-f]{40}$", re.I)
+APP_PLIST_RE = re.compile(r"Payload/[^/]+\.app/Info\.plist$", re.I)
 
 
 def run(cmd, timeout=60):
@@ -232,16 +233,27 @@ def get_usb_state():
 
 
 def check_ipa_signature(ipa_path, udid):
-    """По встроенному профилю проверяет, может ли этот IPA встать на данный iPhone."""
+    """По встроенному профилю проверяет, может ли этот IPA встать на данный iPhone.
+
+    Останавливает только заведомо безнадёжные случаи: испорченный архив, в котором
+    нет приложения, истёкший профиль, чужой UDID. IPA из App Store таким проверкам
+    не поддаётся — его принимает или нет сам iPhone (нужен вход в App Store под той
+    учёткой, на которую куплено приложение), поэтому скрипт его не блокирует.
+    """
+    prefix = ""
     try:
         with zipfile.ZipFile(ipa_path) as archive:
-            profiles = [n for n in archive.namelist()
-                        if n.count("/") == 2 and n.endswith(".app/embedded.mobileprovision")]
+            names = archive.namelist()
+            if not any(APP_PLIST_RE.search(n) for n in names):
+                return False, "в архиве нет Payload/Имя.app — это не IPA", "unknown"
+            if not any(APP_PLIST_RE.match(n) for n in names):
+                prefix = "сверху лишняя папка, устройство может не принять; "
+            profiles = sorted((n for n in names if n.lower().endswith(".app/embedded.mobileprovision")), key=len)
             raw = archive.read(profiles[0]) if profiles else None
     except (zipfile.BadZipFile, OSError) as e:
         return False, f"IPA не читается как архив: {e}", "unknown"
     if raw is None:
-        return False, "в IPA нет профиля подписи (подписан App Store или не подписан) — по кабелю такой не ставится", "unknown"
+        return True, prefix + "встроенного профиля нет — похоже на IPA из App Store", "appstore"
 
     start, end = raw.find(b"<?xml"), raw.find(b"</plist>")
     try:
@@ -261,8 +273,8 @@ def check_ipa_signature(ipa_path, udid):
             return False, "IPA подписан не для этого iPhone (его UDID нет в профиле) — IPA нужно переподписать", "adhoc"
         return True, "профиль ad hoc/разработчика, этот iPhone есть в профиле", "adhoc"
     if prov.get("ProvisionsAllDevices"):
-        return True, "корпоративный профиль", "enterprise"
-    return True, "профиль без списка устройств (если это подпись App Store, iOS может не принять)", "unknown"
+        return True, prefix + "корпоративный профиль", "enterprise"
+    return True, prefix + "профиль без списка устройств", "unknown"
 
 
 def install_ipa_to_device(ipa_path):
@@ -279,7 +291,10 @@ def install_ipa_to_device(ipa_path):
     code, out = run(["ideviceinstaller", "-u", udid, "-i", ipa_path], timeout=INSTALL_TIMEOUT)
     if code != 0:
         lines = [line.strip() for line in out.splitlines() if line.strip()]
-        return False, " | ".join(lines[-3:])[-300:] or f"ideviceinstaller завершился с кодом {code}"
+        msg = " | ".join(lines[-3:])[-300:] or f"ideviceinstaller завершился с кодом {code}"
+        if "signed resource has been added" in out.lower():
+            msg += " (IPA изменён после скачивания — расшифрован или перепакован; такой по кабелю не ставится)"
+        return False, msg
     if kind == "enterprise":
         return True, "Если приложение не запускается, доверьте разработчика: Настройки → Основные → VPN и управление устройством"
     return True, ""
