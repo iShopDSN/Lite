@@ -1,0 +1,1048 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none';">
+    <title>Магазин Приложений</title>
+    <style>
+        :root {
+            --bg-color: #0f1115;
+            --card-bg: #181b21;
+            --text-primary: #ffffff;
+            --text-secondary: #8e95a5;
+            --accent: #3b82f6;
+            --accent-hover: #2563eb;
+            --success: #10b981;
+            --success-hover: #059669;
+            --border-color: #262a34;
+            --radius: 16px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            line-height: 1.5;
+            padding: 76px 16px 24px;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .balance-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 90;
+            background: rgba(15, 17, 21, 0.88);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .balance-inner {
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 12px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .balance-label {
+            font-size: 11px;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+        }
+
+        .balance-amount {
+            font-size: 18px;
+            font-weight: 700;
+            color: #fff;
+        }
+
+        .balance-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        header {
+            text-align: center;
+            padding: 12px 0 20px;
+        }
+
+        header h1 {
+            font-size: 24px;
+            font-weight: 700;
+            margin-bottom: 6px;
+        }
+
+        header p {
+            color: var(--text-secondary);
+            font-size: 14px;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 16px;
+            margin-bottom: 16px;
+        }
+
+        .step-badge {
+            display: inline-block;
+            background: rgba(59, 130, 246, 0.15);
+            color: var(--accent);
+            font-size: 12px;
+            font-weight: 600;
+            padding: 4px 10px;
+            border-radius: 20px;
+            margin-bottom: 8px;
+        }
+
+        .card h2 {
+            font-size: 18px;
+            margin-bottom: 8px;
+        }
+
+        .card p, .card li {
+            font-size: 14px;
+            color: var(--text-secondary);
+        }
+
+        .card ul {
+            padding-left: 18px;
+            margin-top: 8px;
+        }
+
+        .card li {
+            margin-bottom: 6px;
+        }
+
+        .warning-box {
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            color: #fca5a5;
+            padding: 10px 12px;
+            border-radius: 12px;
+            font-size: 13px;
+            margin-top: 10px;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            padding: 12px 16px;
+            border-radius: 12px;
+            border: none;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.15s;
+            text-decoration: none;
+        }
+
+        .btn:active {
+            opacity: 0.85;
+        }
+
+        .btn-primary {
+            background: var(--accent);
+            color: #fff;
+        }
+
+        .btn-success {
+            background: var(--success);
+            color: #fff;
+        }
+
+        .btn-secondary {
+            background: #262a34;
+            color: #fff;
+        }
+
+        .btn-sm {
+            width: auto;
+            padding: 8px 14px;
+            font-size: 13px;
+            border-radius: 20px;
+        }
+
+        .credentials-box {
+            background: #121418;
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 12px;
+            margin: 12px 0;
+        }
+
+        .cred-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 6px 0;
+        }
+
+        .cred-row:first-child {
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .cred-label {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .cred-value {
+            font-family: monospace;
+            font-size: 14px;
+            color: #fff;
+        }
+
+        .categories {
+            display: flex;
+            gap: 8px;
+            overflow-x: auto;
+            padding-bottom: 12px;
+            margin-bottom: 8px;
+            scrollbar-width: none;
+        }
+
+        .categories::-webkit-scrollbar {
+            display: none;
+        }
+
+        .cat-btn {
+            background: #262a34;
+            border: 1px solid transparent;
+            color: var(--text-secondary);
+            padding: 8px 14px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 500;
+            white-space: nowrap;
+            cursor: pointer;
+        }
+
+        .cat-btn.active {
+            background: var(--accent);
+            color: #fff;
+        }
+
+        .search-input {
+            width: 100%;
+            background: #121418;
+            border: 1px solid var(--border-color);
+            color: #fff;
+            padding: 12px 14px;
+            border-radius: 12px;
+            font-size: 14px;
+            margin-bottom: 14px;
+            outline: none;
+        }
+
+        .app-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .app-item {
+            display: flex;
+            align-items: center;
+            background: #121418;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 12px;
+            gap: 12px;
+        }
+
+        .app-icon {
+            width: 54px;
+            height: 54px;
+            border-radius: 13px;
+            object-fit: cover;
+            background: #262a34;
+            flex-shrink: 0;
+        }
+
+        .app-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .app-title {
+            font-size: 15px;
+            font-weight: 600;
+            color: #fff;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .app-meta {
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-top: 2px;
+        }
+
+        .badge-act {
+            display: inline-block;
+            font-size: 10px;
+            background: rgba(16, 185, 129, 0.15);
+            color: #6ee7b7;
+            padding: 1px 6px;
+            border-radius: 6px;
+            margin-left: 6px;
+            vertical-align: middle;
+        }
+
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.78);
+            z-index: 100;
+            align-items: flex-end;
+            justify-content: center;
+        }
+
+        .modal-overlay.open {
+            display: flex;
+        }
+
+        .modal-sheet {
+            background: var(--card-bg);
+            width: 100%;
+            max-width: 600px;
+            border-radius: 20px 20px 0 0;
+            padding: 20px;
+            max-height: 85vh;
+            overflow-y: auto;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 14px;
+        }
+
+        .close-btn {
+            background: #262a34;
+            border: none;
+            color: #fff;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            font-size: 18px;
+            cursor: pointer;
+        }
+
+        .preset-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .preset-btn {
+            background: #121418;
+            border: 1px solid var(--border-color);
+            color: #fff;
+            padding: 12px;
+            border-radius: 12px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .preset-btn.selected {
+            border-color: var(--accent);
+            background: rgba(59, 130, 246, 0.15);
+        }
+
+        .activation-box {
+            background: rgba(16, 185, 129, 0.12);
+            border: 1px solid rgba(16, 185, 129, 0.35);
+            border-radius: 12px;
+            padding: 12px;
+            margin-top: 12px;
+        }
+
+        .activation-box-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #6ee7b7;
+            margin-bottom: 4px;
+        }
+
+        .activation-box-desc {
+            font-size: 12px;
+            color: #d1fae5;
+            margin-bottom: 10px;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #262a34;
+            color: #fff;
+            padding: 10px 18px;
+            border-radius: 20px;
+            font-size: 13px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+            z-index: 200;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s;
+            white-space: nowrap;
+        }
+
+        .toast.show {
+            opacity: 1;
+        }
+
+        footer {
+            text-align: center;
+            padding: 20px 0;
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        footer a {
+            color: var(--text-secondary);
+            text-decoration: underline;
+            margin: 0 6px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="balance-bar">
+    <div class="balance-inner">
+        <div>
+            <div class="balance-label">Ваш баланс</div>
+            <div class="balance-amount" id="balanceDisplay">0 ₽</div>
+        </div>
+        <div class="balance-actions">
+            <button type="button" class="btn btn-secondary btn-sm" data-action="open-modal" data-target="promoModal">Промокод</button>
+            <button type="button" class="btn btn-primary btn-sm" data-action="open-modal" data-target="topupModal">+ Пополнить</button>
+        </div>
+    </div>
+</div>
+
+<header>
+    <h1>Магазин Приложений</h1>
+    <p>Все приложения по 350 ₽ • Прямая установка из Safari</p>
+</header>
+
+<div class="card">
+    <span class="step-badge">Шаг 1</span>
+    <h2>Подготовка устройства</h2>
+    <ul>
+        <li>Удалите старую неработающую версию приложения с экрана «Домой».</li>
+        <li>Откройте <b>App Store</b> → нажмите на профиль справа вверху → нажмите <b>Выйти</b> в самом низу.</li>
+    </ul>
+    <div class="warning-box">
+        Внимание: Не выходите из личного Apple ID в основных настройках телефона (iCloud).
+    </div>
+</div>
+
+<div class="card">
+    <span class="step-badge">Шаг 2</span>
+    <h2>Данные для входа</h2>
+    <p id="credHint">Apple ID откроется автоматически после покупки любого приложения:</p>
+    <div class="credentials-box">
+        <div class="cred-row">
+            <div>
+                <div class="cred-label">Apple ID</div>
+                <div class="cred-value" id="appleIdText">••••••••@••••••.•••</div>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" data-action="copy-cred" data-field="id">Копировать</button>
+        </div>
+        <div class="cred-row">
+            <div>
+                <div class="cred-label">Пароль</div>
+                <div class="cred-value" id="passText">••••••••</div>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" data-action="copy-cred" data-field="pass">Копировать</button>
+        </div>
+    </div>
+    <button type="button" class="btn btn-secondary" data-action="request-code">Запросить 6-значный код</button>
+</div>
+
+<div class="card">
+    <span class="step-badge">Шаг 3</span>
+    <h2>Каталог приложений (<span id="appsCount">35</span>)</h2>
+    <input type="text" class="search-input" id="searchInput" placeholder="Поиск по названию...">
+    
+    <div class="categories" id="categoryTabs">
+        <button type="button" class="cat-btn active" data-action="set-cat" data-cat="all">Все</button>
+        <button type="button" class="cat-btn" data-action="set-cat" data-cat="purchased">Купленные (<span id="purchasedCount">0</span>)</button>
+        <button type="button" class="cat-btn" data-action="set-cat" data-cat="banks">Банки</button>
+        <button type="button" class="cat-btn" data-action="set-cat" data-cat="social">Соцсети и VK</button>
+        <button type="button" class="cat-btn" data-action="set-cat" data-cat="video">Видео и Музыка</button>
+        <button type="button" class="cat-btn" data-action="set-cat" data-cat="tools">Сервисы</button>
+    </div>
+
+    <div class="app-list" id="appList"></div>
+</div>
+
+<footer>
+    <div>
+        <a href="#" data-action="open-modal" data-target="faqModal">FAQ и Инструкция</a> |
+        <a href="#" data-action="reset-demo">Сбросить данные</a>
+    </div>
+    <p style="margin-top: 8px;">© 2026 Каталог приложений iOS</p>
+</footer>
+
+<div class="modal-overlay" id="topupModal">
+    <div class="modal-sheet">
+        <div class="modal-header">
+            <h3>Пополнение баланса</h3>
+            <button type="button" class="close-btn" data-action="close-modal" data-target="topupModal">×</button>
+        </div>
+        <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 12px;">Выберите сумму пополнения (1 приложение = 350 ₽):</p>
+        <div class="preset-grid">
+            <button type="button" class="preset-btn selected" data-action="select-topup" data-amount="350">350 ₽</button>
+            <button type="button" class="preset-btn" data-action="select-topup" data-amount="700">700 ₽</button>
+            <button type="button" class="preset-btn" data-action="select-topup" data-amount="1400">1 400 ₽</button>
+            <button type="button" class="preset-btn" data-action="select-topup" data-amount="3500">3 500 ₽</button>
+        </div>
+        <input type="number" class="search-input" id="customAmountInput" placeholder="Или введите свою сумму (₽)..." min="1" max="100000">
+        <button type="button" class="btn btn-primary" data-action="confirm-topup">Пополнить баланс</button>
+    </div>
+</div>
+
+<div class="modal-overlay" id="confirmBuyModal">
+    <div class="modal-sheet">
+        <div class="modal-header">
+            <h3>Покупка приложения</h3>
+            <button type="button" class="close-btn" data-action="close-modal" data-target="confirmBuyModal">×</button>
+        </div>
+        <div id="confirmBuyBody" style="margin-bottom: 16px;"></div>
+        <div id="confirmBuyActions"></div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="installModal">
+    <div class="modal-sheet">
+        <div class="modal-header">
+            <h3 id="installModalTitle">Установка приложения</h3>
+            <button type="button" class="close-btn" data-action="close-modal" data-target="installModal">×</button>
+        </div>
+        <div id="installModalBody"></div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="promoModal">
+    <div class="modal-sheet">
+        <div class="modal-header">
+            <h3>Ввести промокод</h3>
+            <button type="button" class="close-btn" data-action="close-modal" data-target="promoModal">×</button>
+        </div>
+        <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 10px;">Для теста введите промокод <b>BONUS1000</b> (+1000 ₽ на баланс):</p>
+        <input type="text" class="search-input" id="promoInput" placeholder="Введите промокод...">
+        <button type="button" class="btn btn-primary" data-action="apply-promo">Активировать</button>
+    </div>
+</div>
+
+<div class="modal-overlay" id="faqModal">
+    <div class="modal-sheet">
+        <div class="modal-header">
+            <h3>Частые вопросы</h3>
+            <button type="button" class="close-btn" data-action="close-modal" data-target="faqModal">×</button>
+        </div>
+        <p style="font-size:14px; color:var(--text-secondary); margin-bottom:10px;">
+            <b>Безопасно ли это?</b><br>
+            Да, вход выполняется только в приложении App Store. При запросе улучшения безопасности всегда нажимайте «Другие возможности» → «Не улучшать».
+        </p>
+        <p style="font-size:14px; color:var(--text-secondary);">
+            <b>Зачем нужна активационная ссылка?</b><br>
+            Некоторые приложения загружаются под видом утилит. Переход по специальной ссылке активирует основной функционал сервиса.
+        </p>
+    </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function() {
+    "use strict";
+
+    const APP_PRICE = 350;
+    const SHARED_APPLE_ID = "alax_boom@icloud.com";
+    const SHARED_PASSWORD = "Выдается после подключения API";
+    const STORAGE_KEY_BAL = "appstore_balance_v2";
+    const STORAGE_KEY_OWNED = "appstore_owned_v2";
+    const MAX_BALANCE = 10000000;
+
+    // У всех 35 приложений подключен manifest.plist из соответствующих папок
+    const RAW_APPS = [
+        { id: "advance", name: "Advance", folder: "Advance 1.2", category: "banks", desc: "Версия 1.2", activationUrl: "" },
+        { id: "android_emu", name: "Android emulator", folder: "Android emulator", category: "tools", desc: "Утилита / Эмулятор", activationUrl: "" },
+        { id: "happ_lite", name: "Happ Lite", folder: "Happ Lite 5.8.1", category: "tools", desc: "Версия 5.8.1", activationUrl: "" },
+        { id: "otp_bank", name: "OTP Bank", folder: "OTP_Bank_2.21.0", category: "banks", desc: "Версия 2.21.0", activationUrl: "" },
+        { id: "premier", name: "Premier", folder: "Premier", category: "video", desc: "Онлайн-кинотеатр", activationUrl: "" },
+        { id: "rutube", name: "Rutube", folder: "Rutube", category: "video", desc: "Видеохостинг", activationUrl: "https://slicingdices.ru/?-aPLgyvpgQ" },
+        { id: "rutube_studio", name: "Rutube Studio (RStudio)", folder: "Rutube_Studio_(RStudio)", category: "video", desc: "Студия автора", activationUrl: "" },
+        { id: "vk_mail", name: "VK Почта", folder: "VK Почта", category: "social", desc: "Почтовый клиент", activationUrl: "" },
+        { id: "yandex_pay", name: "Yandex Pay", folder: "Yandex Pay 0.234.4", category: "banks", desc: "Версия 0.234.4", activationUrl: "" },
+        { id: "yota", name: "Yota", folder: "Yota", category: "tools", desc: "Мобильный оператор", activationUrl: "" },
+        { id: "avito", name: "Авито", folder: "Авито", category: "tools", desc: "Объявления и сервисы", activationUrl: "" },
+        { id: "vk_video", name: "ВК Видео", folder: "ВК_Видео", category: "video", desc: "Видеосервис VK", activationUrl: "" },
+        { id: "vk_video_live", name: "ВК Видео Live", folder: "ВК_Видео_Live", category: "video", desc: "Прямые трансляции", activationUrl: "" },
+        { id: "vk_messenger", name: "ВК Мессенджер", folder: "ВК_Мессенджер", category: "social", desc: "Общение и звонки", activationUrl: "" },
+        { id: "vk_music", name: "ВК Музыка", folder: "ВК_Музыка", category: "video", desc: "Аудио и подкасты", activationUrl: "" },
+        { id: "vk", name: "ВКонтакте", folder: "ВКонтакте", category: "social", desc: "Социальная сеть", activationUrl: "" },
+        { id: "vk_vkusnyashka", name: "ВКонтакте (Вкусняшка)", folder: "ВКонтакте_(Вкусняшка)", category: "social", desc: "Альтернативный клиент", activationUrl: "" },
+        { id: "vk_vodvore", name: "ВКонтакте (Во дворе)", folder: "ВКонтакте_(Во_дворе)", category: "social", desc: "Альтернативный клиент", activationUrl: "" },
+        { id: "vtb", name: "ВТБ", folder: "ВТБ 2.0.1", category: "banks", desc: "Версия 2.0.1", activationUrl: "" },
+        { id: "gazprombank", name: "Газпромбанк", folder: "Газпромбанк 6.1.3", category: "banks", desc: "Версия 6.1.3", activationUrl: "" },
+        { id: "domru", name: "Дом.ру (Мой NTS)", folder: "Дом.ру_(Мой_NTS)", category: "tools", desc: "Личный кабинет", activationUrl: "" },
+        { id: "ivi", name: "Иви", folder: "Иви", category: "video", desc: "Онлайн-кинотеатр", activationUrl: "" },
+        { id: "max_new", name: "Макс новый", folder: "Макс новый", category: "social", desc: "Мессенджер (новая версия)", activationUrl: "" },
+        { id: "max_old", name: "Макс старый", folder: "Макс старый", category: "social", desc: "Мессенджер (старая версия)", activationUrl: "" },
+        { id: "mts_partner", name: "МТС Партнёр", folder: "МТС_Партнёр", category: "tools", desc: "Сервис МТС", activationUrl: "" },
+        { id: "novikombank", name: "Новикомбанк (LogistIn)", folder: "Новикомбанк_(LogistIn)", category: "banks", desc: "Банковский клиент", activationUrl: "https://appbank.pw/logistin.html" },
+        { id: "ok", name: "Одноклассники", folder: "Одноклассники 11.63.1", category: "social", desc: "Версия 11.63.1", activationUrl: "" },
+        { id: "mailru", name: "Почта Mail.ru", folder: "Почта_Mail.ru", category: "social", desc: "Почтовый сервис", activationUrl: "" },
+        { id: "sber", name: "Сбер", folder: "Сбер 17.6.1", category: "banks", desc: "Версия 17.6.1", activationUrl: "" },
+        { id: "sberzvuk", name: "СберЗвук (Мой поток)", folder: "СберЗвук_(Мой_поток)", category: "video", desc: "Музыкальный сервис", activationUrl: "https://zvuk.com/ios" },
+        { id: "sogaz", name: "СОГАЗ", folder: "СОГАЗ", category: "banks", desc: "Страхование и финансы", activationUrl: "" },
+        { id: "tbank", name: "Т-Банк", folder: "Т-Банк", category: "banks", desc: "Мобильный банк", activationUrl: "" },
+        { id: "tbank_biz", name: "Т-Банк (Бизнес)", folder: "Т-Банк (Бизнес)", category: "banks", desc: "Для предпринимателей", activationUrl: "" },
+        { id: "sber_smarthome", name: "Умный дом Sber", folder: "Умный_дом_Sber 26.10.1001", category: "tools", desc: "Версия 26.10.1001", activationUrl: "" },
+        { id: "uchiru", name: "Учи.Ру", folder: "Учи.Ру_1.07_", category: "tools", desc: "Версия 1.07", activationUrl: "" }
+    ];
+
+    const VALID_IDS = new Set(RAW_APPS.map(a => a.id));
+    const APPS_MAP = new Map(RAW_APPS.map(a => [a.id, a]));
+
+    function sanitizeHttpsUrl(rawUrl) {
+        if (!rawUrl || typeof rawUrl !== "string") return "";
+        try {
+            const parsed = new URL(rawUrl.trim(), window.location.origin);
+            return parsed.protocol === "https:" ? parsed.href : "";
+        } catch (e) {
+            return "";
+        }
+    }
+
+    // Формирует абсолютный HTTPS URL к manifest.plist внутри папки приложения
+    function getManifestUrl(folder) {
+        const relPath = `extracted_icons/${encodeURIComponent(folder)}/manifest.plist`;
+        try {
+            const fullUrl = new URL(relPath, window.location.href);
+            return fullUrl.protocol === "https:" ? fullUrl.href : "";
+        } catch (e) {
+            return "";
+        }
+    }
+
+    function loadBalance() {
+        try {
+            const val = Number(localStorage.getItem(STORAGE_KEY_BAL));
+            if (Number.isFinite(val) && val >= 0 && val <= MAX_BALANCE) {
+                return Math.floor(val);
+            }
+        } catch (e) {}
+        return 0;
+    }
+
+    function loadOwned() {
+        try {
+            const raw = JSON.parse(localStorage.getItem(STORAGE_KEY_OWNED) || "[]");
+            if (Array.isArray(raw)) {
+                return new Set(raw.filter(id => typeof id === "string" && VALID_IDS.has(id)));
+            }
+        } catch (e) {}
+        return new Set();
+    }
+
+    let balance = loadBalance();
+    let purchasedApps = loadOwned();
+    let currentCategory = "all";
+    let selectedTopupAmount = 350;
+    let searchTimer = null;
+
+    const FALLBACK_SVG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='54' height='54'%3E%3Crect width='54' height='54' fill='%23262a34'/%3E%3C/svg%3E";
+
+    function saveState() {
+        try {
+            localStorage.setItem(STORAGE_KEY_BAL, String(balance));
+            localStorage.setItem(STORAGE_KEY_OWNED, JSON.stringify(Array.from(purchasedApps)));
+        } catch (e) {}
+        updateUI();
+    }
+
+    function showToast(msg) {
+        const toast = document.getElementById("toast");
+        toast.textContent = msg;
+        toast.classList.add("show");
+        clearTimeout(toast._timer);
+        toast._timer = setTimeout(() => toast.classList.remove("show"), 2400);
+    }
+
+    function updateUI() {
+        document.getElementById("balanceDisplay").textContent = balance.toLocaleString("ru-RU") + " ₽";
+        document.getElementById("purchasedCount").textContent = String(purchasedApps.size);
+        document.getElementById("appsCount").textContent = String(RAW_APPS.length);
+
+        const appleIdEl = document.getElementById("appleIdText");
+        const passEl = document.getElementById("passText");
+        const hintEl = document.getElementById("credHint");
+
+        if (purchasedApps.size > 0) {
+            appleIdEl.textContent = SHARED_APPLE_ID;
+            passEl.textContent = SHARED_PASSWORD;
+            hintEl.textContent = "Данные аккаунта разблокированы:";
+        } else {
+            appleIdEl.textContent = "••••••••@••••••.•••";
+            passEl.textContent = "••••••••";
+            hintEl.textContent = "Apple ID откроется автоматически после покупки любого приложения:";
+        }
+
+        renderApps();
+    }
+
+    function renderApps() {
+        const query = document.getElementById("searchInput").value.trim().toLowerCase();
+        const container = document.getElementById("appList");
+        container.textContent = "";
+
+        const filtered = RAW_APPS.filter(app => {
+            const isOwned = purchasedApps.has(app.id);
+            const matchCat = currentCategory === "all"
+                || (currentCategory === "purchased" && isOwned)
+                || app.category === currentCategory;
+            const matchSearch = !query || app.name.toLowerCase().includes(query);
+            return matchCat && matchSearch;
+        });
+
+        if (filtered.length === 0) {
+            const empty = document.createElement("p");
+            empty.style.cssText = "text-align:center; padding: 20px 0; color: var(--text-secondary);";
+            empty.textContent = currentCategory === "purchased"
+                ? "У вас пока нет купленных приложений."
+                : "Приложения не найдены.";
+            container.appendChild(empty);
+            return;
+        }
+
+        const fragment = document.createDocumentFragment();
+
+        filtered.forEach(app => {
+            const isOwned = purchasedApps.has(app.id);
+            const iconPath = `extracted_icons/${encodeURIComponent(app.folder)}/iTunesArtwork.png`;
+
+            const item = document.createElement("div");
+            item.className = "app-item";
+
+            const img = document.createElement("img");
+            img.className = "app-icon";
+            img.src = iconPath;
+            img.alt = app.name;
+            img.loading = "lazy";
+            img.decoding = "async";
+            img.referrerPolicy = "no-referrer";
+            img.onerror = function() {
+                this.onerror = null;
+                this.src = FALLBACK_SVG;
+            };
+
+            const info = document.createElement("div");
+            info.className = "app-info";
+
+            const title = document.createElement("div");
+            title.className = "app-title";
+            title.textContent = app.name;
+
+            if (app.activationUrl) {
+                const badge = document.createElement("span");
+                badge.className = "badge-act";
+                badge.textContent = "+ активация";
+                title.appendChild(badge);
+            }
+
+            const meta = document.createElement("div");
+            meta.className = "app-meta";
+            meta.textContent = app.desc;
+
+            info.appendChild(title);
+            info.appendChild(meta);
+
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = isOwned ? "btn btn-success btn-sm" : "btn btn-primary btn-sm";
+            btn.textContent = isOwned ? "Установить" : (APP_PRICE + " ₽");
+            btn.dataset.action = isOwned ? "open-install" : "open-buy";
+            btn.dataset.id = app.id;
+
+            item.appendChild(img);
+            item.appendChild(info);
+            item.appendChild(btn);
+            fragment.appendChild(item);
+        });
+
+        container.appendChild(fragment);
+    }
+
+    function openModal(id) {
+        const el = document.getElementById(id);
+        if (el) el.classList.add("open");
+    }
+
+    function closeModal(id) {
+        const el = document.getElementById(id);
+        if (el) el.classList.remove("open");
+    }
+
+    function handleAppClick(id) {
+        const app = APPS_MAP.get(id);
+        if (!app) return;
+
+        if (purchasedApps.has(id)) {
+            openInstallSheet(app);
+            return;
+        }
+
+        const body = document.getElementById("confirmBuyBody");
+        const actions = document.getElementById("confirmBuyActions");
+        body.textContent = "";
+        actions.textContent = "";
+
+        const pInfo = document.createElement("p");
+        pInfo.style.cssText = "font-size: 14px; color: var(--text-secondary); margin-bottom: 12px;";
+        pInfo.append("Вы покупаете доступ к приложению ");
+        const bName = document.createElement("b");
+        bName.style.color = "#fff";
+        bName.textContent = app.name;
+        pInfo.appendChild(bName);
+        pInfo.append(".");
+        body.appendChild(pInfo);
+
+        const box = document.createElement("div");
+        box.className = "credentials-box";
+
+        const row1 = document.createElement("div");
+        row1.className = "cred-row";
+        row1.innerHTML = `<span class="cred-label">Стоимость</span><span class="cred-value">${APP_PRICE} ₽</span>`;
+
+        const row2 = document.createElement("div");
+        row2.className = "cred-row";
+        const balColor = balance >= APP_PRICE ? "#4ade80" : "#f87171";
+        row2.innerHTML = `<span class="cred-label">Ваш баланс</span><span class="cred-value" style="color:${balColor}">${balance.toLocaleString("ru-RU")} ₽</span>`;
+
+        box.appendChild(row1);
+        box.appendChild(row2);
+        body.appendChild(box);
+
+        if (balance >= APP_PRICE) {
+            const btnPay = document.createElement("button");
+            btnPay.type = "button";
+            btnPay.className = "btn btn-primary";
+            btnPay.textContent = `Оплатить ${APP_PRICE} ₽ с баланса`;
+            btnPay.dataset.action = "execute-purchase";
+            btnPay.dataset.id = app.id;
+            actions.appendChild(btnPay);
+        } else {
+            const diff = APP_PRICE - balance;
+            const warn = document.createElement("div");
+            warn.className = "warning-box";
+            warn.style.marginBottom = "12px";
+            warn.textContent = `Недостаточно средств. Не хватает ${diff} ₽.`;
+            body.appendChild(warn);
+
+            const btnTop = document.createElement("button");
+            btnTop.type = "button";
+            btnTop.className = "btn btn-primary";
+            btnTop.textContent = `Пополнить на ${diff} ₽`;
+            btnTop.dataset.action = "quick-topup";
+            btnTop.dataset.amount = String(diff);
+            actions.appendChild(btnTop);
+        }
+
+        openModal("confirmBuyModal");
+    }
+
+    function executePurchase(id) {
+        const app = APPS_MAP.get(id);
+        if (!app || balance < APP_PRICE || purchasedApps.has(id)) return;
+
+        balance -= APP_PRICE;
+        purchasedApps.add(id);
+        saveState();
+        closeModal("confirmBuyModal");
+        showToast("Оплачено! Приложение готово к установке");
+        openInstallSheet(app);
+    }
+
+    function openInstallSheet(app) {
+        document.getElementById("installModalTitle").textContent = app.name;
+        const body = document.getElementById("installModalBody");
+        body.textContent = "";
+
+        const pIntro = document.createElement("p");
+        pIntro.style.cssText = "font-size: 14px; color: var(--text-secondary); margin-bottom: 12px;";
+        pIntro.textContent = "Нажмите кнопку ниже в браузере Safari на iPhone, чтобы запустить прямую установку IPA:";
+        body.appendChild(pIntro);
+
+        const manifestUrl = getManifestUrl(app.folder);
+
+        if (manifestUrl) {
+            const linkOta = document.createElement("a");
+            linkOta.className = "btn btn-success";
+            linkOta.style.marginBottom = "10px";
+            linkOta.href = `itms-services://?action=download-manifest&url=${encodeURIComponent(manifestUrl)}`;
+            linkOta.textContent = "Установить через Safari";
+            body.appendChild(linkOta);
+
+            const pNote = document.createElement("p");
+            pNote.style.cssText = "font-size: 12px; color: var(--text-secondary); margin-bottom: 12px;";
+            pNote.textContent = `Манифест: extracted_icons/${app.folder}/manifest.plist`;
+            body.appendChild(pNote);
+        } else {
+            const warn = document.createElement("div");
+            warn.className = "warning-box";
+            warn.style.marginBottom = "12px";
+            warn.textContent = "Для прямой OTA-установки в Safari сайт должен быть открыт по защищенному протоколу HTTPS (локальный file:// или HTTP блокируются iOS).";
+            body.appendChild(warn);
+        }
+
+        const safeActivationUrl = sanitizeHttpsUrl(app.activationUrl);
+        if (safeActivationUrl) {
+            const actBox = document.createElement("div");
+            actBox.className = "activation-box";
+
+            const actTitle = document.createElement("div");
+            actTitle.className = "activation-box-title";
+            actTitle.textContent = "Требуется активация после установки";
+
+            const actDesc = document.createElement("div");
+            actDesc.className = "activation-box-desc";
+            actDesc.textContent = "После того как иконка появится на рабочем столе iPhone, перейдите по специальной ссылке ниже, чтобы раскрыть приложение:";
+
+            const actLink = document.createElement("a");
+            actLink.className = "btn btn-primary";
+            actLink.href = safeActivationUrl;
+            actLink.target = "_blank";
+            actLink.rel = "noopener noreferrer";
+            actLink.textContent = "Активировать приложение";
+
+            actBox.appendChild(actTitle);
+            actBox.appendChild(actDesc);
+            actBox.appendChild(actLink);
+            body.appendChild(actBox);
+        }
+
+        openModal("installModal");
+    }
+
+    document.getElementById("searchInput").addEventListener("input", () => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(renderApps, 120);
+    });
+
+    document.addEventListener("click", (e) => {
+        if (e.target.classList && e.target.classList.contains("modal-overlay")) {
+            e.target.classList.remove("open");
+            return;
+        }
+
+        const target = e.target.closest("[data-action]");
+        if (!target) return;
+
+        const action = target.dataset.action;
+
+        if (action === "open-modal") {
+            e.preventDefault();
+            openModal(target.dataset.target);
+        } else if (action === "close-modal") {
+            closeModal(target.dataset.target);
+        } else if (action === "set-cat") {
+            currentCategory = target.dataset.cat;
+            document.querySelectorAll(".cat-btn").forEach(b => b.classList.remove("active"));
+            target.classList.add("active");
+            renderApps();
+        } else if (action === "select-topup") {
+            selectedTopupAmount = Number(target.dataset.amount) || 350;
+            document.getElementById("customAmountInput").value = "";
+            document.querySelectorAll(".preset-btn").forEach(b => b.classList.remove("selected"));
+            target.classList.add("selected");
+        } else if (action === "confirm-topup") {
+            const customVal = Number(document.getElementById("customAmountInput").value);
+            const amountToAdd = (Number.isFinite(customVal) && customVal > 0) ? Math.floor(customVal) : selectedTopupAmount;
+            if (amountToAdd <= 0 || balance + amountToAdd > MAX_BALANCE) {
+                showToast("Некорректная сумма пополнения");
+                return;
+            }
+            balance += amountToAdd;
+            saveState();
+            closeModal("topupModal");
+            showToast(`Баланс пополнен на ${amountToAdd.toLocaleString("ru-RU")} ₽`);
+        } else if (action === "quick-topup") {
+            const amount = Number(target.dataset.amount) || 350;
+            closeModal("confirmBuyModal");
+            selectedTopupAmount = amount;
+            document.getElementById("customAmountInput").value = String(amount);
+            document.querySelectorAll(".preset-btn").forEach(b => b.classList.remove("selected"));
+            openModal("topupModal");
+        } else if (action === "open-buy" || action === "open-install") {
+            handleAppClick(target.dataset.id);
+        } else if (action === "execute-purchase") {
+            executePurchase(target.dataset.id);
+        } else if (action === "apply-promo") {
+            const code = document.getElementById("promoInput").value.trim().toUpperCase();
+            if (code === "BONUS1000") {
+                balance = Math.min(MAX_BALANCE, balance + 1000);
+                saveState();
+                document.getElementById("promoInput").value = "";
+                closeModal("promoModal");
+                showToast("Промокод применен: +1 000 ₽");
+            } else {
+                showToast("Неверный промокод (попробуйте BONUS1000)");
+            }
+        } else if (action === "copy-cred") {
+            if (purchasedApps.size === 0) {
+                showToast("Сначала купите любое приложение");
+                return;
+            }
+            const text = target.dataset.field === "id" ? SHARED_APPLE_ID : SHARED_PASSWORD;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(() => showToast("Скопировано в буфер обмена"));
+            } else {
+                showToast(text);
+            }
+        } else if (action === "request-code") {
+            showToast(purchasedApps.size > 0 ? "Подключите API для получения 2FA-кода" : "Доступно после покупки приложения");
+        } else if (action === "reset-demo") {
+            e.preventDefault();
+            balance = 0;
+            purchasedApps.clear();
+            saveState();
+            showToast("Демо-данные сброшены");
+        }
+    });
+
+    updateUI();
+})();
+</script>
+
+</body>
+</html>
