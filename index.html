@@ -435,10 +435,103 @@
         .mac-status[data-kind="error"] { color: #fca5a5; }
         .mac-status[data-kind="busy"] { color: #93c5fd; }
 
+        .steps {
+            list-style: none;
+            margin: 0 0 10px;
+            padding: 0;
+        }
+
+        .step {
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 6px 0;
+            font-size: 14px;
+            color: var(--text-secondary);
+            transition: color 0.2s;
+        }
+
+        .step + .step::before {
+            content: "";
+            position: absolute;
+            left: 11px;
+            top: -9px;
+            width: 2px;
+            height: 18px;
+            background: var(--border-color);
+        }
+
+        .step[data-state="done"] + .step::before { background: var(--success); }
+
+        .step-icon {
+            position: relative;
+            z-index: 1;
+            width: 24px;
+            height: 24px;
+            flex-shrink: 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            border: 2px solid var(--border-color);
+            background: var(--card-bg);
+            color: #fff;
+            font-size: 13px;
+            font-weight: 700;
+        }
+
+        .step[data-state="done"] { color: #fff; }
+        .step[data-state="done"] .step-icon { border-color: var(--success); background: var(--success); }
+        .step[data-state="done"] .step-icon::before { content: "✓"; }
+
+        .step[data-state="active"] { color: #fff; font-weight: 600; }
+        .step[data-state="active"] .step-icon {
+            border-color: rgba(59, 130, 246, 0.25);
+            border-top-color: var(--accent);
+            animation: spin 0.9s linear infinite;
+        }
+
+        .step[data-state="error"] { color: #fca5a5; }
+        .step[data-state="error"] .step-icon { border-color: #ef4444; background: #ef4444; }
+        .step[data-state="error"] .step-icon::before { content: "✕"; font-size: 12px; }
+
+        .dots { display: none; }
+
+        .step[data-state="active"] .dots { display: inline-block; }
+
+        .dots i {
+            display: inline-block;
+            width: 4px;
+            height: 4px;
+            margin-left: 3px;
+            border-radius: 50%;
+            background: currentColor;
+            animation: blink 1.2s infinite;
+        }
+
+        .dots i:nth-child(2) { animation-delay: 0.2s; }
+        .dots i:nth-child(3) { animation-delay: 0.4s; }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        @keyframes blink {
+            0%, 80%, 100% { opacity: 0.2; }
+            40% { opacity: 1; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .step[data-state="active"] .step-icon,
+            .dots i { animation: none; }
+        }
+
         .btn[hidden] { display: none; }
 
         .btn:disabled {
-            opacity: 0.6;
+            opacity: 0.5;
+            filter: grayscale(0.6);
             cursor: default;
         }
 
@@ -671,13 +764,17 @@
     const GIST_API = `https://api.github.com/gists/${GIST_ID}`;
     const STORAGE_KEY_GIST_TOKEN = "appstore_gist_token_v1";
     const MAC_POLL_MS = 2500;
-    const MAC_OFFLINE_MS = 90000;
+    // Mac отмечается в Gist редко (GitHub разрешает лишь 100 изменений гиста в час), поэтому порог большой
+    const MAC_OFFLINE_MS = 15 * 60 * 1000;
     const MAC_SILENT_MS = 45000;
-    const USB_TEXT = {
-        trusted: "iPhone подключён",
-        untrusted: "на iPhone нажмите «Доверять»",
-        disconnected: "iPhone не подключён к Macу"
-    };
+    const MAC_WAIT_STALE_MS = 12 * 60 * 1000;
+    const MAC_STEPS = [
+        { id: "mac", label: "Связь с Mac" },
+        { id: "cable", label: "iPhone подключён кабелем" },
+        { id: "trust", label: "Подтверждено «Доверять»" },
+        { id: "install", label: "Установка" },
+        { id: "done", label: "Готово" }
+    ];
     let macPollTimer = null;
     let macCommandId = null;
     let macCommandSentAt = 0;
@@ -1017,7 +1114,13 @@
         // параметр t и no-store обходят кэш: GitHub кэширует чтение гиста на 60 секунд
         return fetch(`${GIST_API}?t=${Date.now()}`, init).then(res => {
             if (res.status === 401 || res.status === 403 || res.status === 404) {
-                throw new Error("Токен GitHub не подходит: проверьте его и право Gists: Read and write");
+                return res.json().catch(() => null).then(data => {
+                    const message = data && data.message ? String(data.message).toLowerCase() : "";
+                    if (res.status === 403 && message.includes("rate limit")) {
+                        throw new Error("GitHub исчерпал лимит записи (100 в час) — подождите несколько минут");
+                    }
+                    throw new Error("Токен GitHub не подходит: проверьте его и право Gists: Read and write");
+                });
             }
             if (!res.ok) {
                 throw new Error("GitHub ответил кодом " + res.status);
@@ -1063,13 +1166,47 @@
         return Boolean(st.ts) && (Date.now() - st.ts * 1000 < MAC_OFFLINE_MS);
     }
 
+    function stepIndex(stepId) {
+        return MAC_STEPS.findIndex(step => step.id === stepId);
+    }
+
+    // Шаги до doneCount отмечаются выполненными, activeStep крутится, failedStep — с крестиком
+    function renderMacSteps(doneCount, activeStep, failedStep) {
+        document.querySelectorAll("#macSteps .step").forEach((item, index) => {
+            if (item.dataset.step === failedStep) {
+                item.dataset.state = "error";
+            } else if (index < doneCount) {
+                item.dataset.state = "done";
+            } else if (item.dataset.step === activeStep) {
+                item.dataset.state = "active";
+            } else {
+                item.dataset.state = "pending";
+            }
+        });
+    }
+
+    // Старые версии скрипта не пишут failed_step — угадываем шаг по тексту ошибки
+    function guessFailedStep(st) {
+        const text = st.cmd_error || "";
+        if (/доверять/i.test(text)) return "trust";
+        if (/не подключ/i.test(text)) return "cable";
+        if (/^файл/i.test(text) || /не найден в папке/i.test(text)) return "mac";
+        return "install";
+    }
+
     function showMacIdle(st) {
-        if (!st.ts) {
-            setMacStatus("warn", "Mac ещё не выходил на связь — запустите на нём mac_usb_watcher.py");
-        } else if (!isMacOnline(st)) {
-            setMacStatus("warn", "Mac не в сети — запустите на нём mac_usb_watcher.py");
+        if (st.state === "offline" || !isMacOnline(st)) {
+            renderMacSteps(0, "mac", null);
+            setMacStatus("warn", st.ts ? "Mac не в сети — запустите на нём mac_usb_watcher.py" : "Mac ещё не выходил на связь — запустите на нём mac_usb_watcher.py");
+        } else if (st.state === "trusted") {
+            renderMacSteps(3, null, null);
+            setMacStatus("ok", "Mac в сети, iPhone подключён — можно устанавливать");
+        } else if (st.state === "untrusted") {
+            renderMacSteps(2, "trust", null);
+            setMacStatus("busy", "Жду: на iPhone нажмите «Доверять» этому компьютеру");
         } else {
-            setMacStatus("ok", "Mac в сети: " + (USB_TEXT[st.state] || "уточняю состояние iPhone…"));
+            renderMacSteps(1, "cable", null);
+            setMacStatus("busy", "Жду подключения iPhone кабелем к Macу");
         }
     }
 
@@ -1077,15 +1214,29 @@
         const silent = Date.now() - macCommandSentAt > MAC_SILENT_MS;
         const noAnswer = "Mac не отвечает. Проверьте, что на Macе запущен скрипт и есть интернет.";
         if (st.cmd_id !== macCommandId) {
-            setMacStatus(silent ? "warn" : "busy", silent ? noAnswer : "Команда отправлена, ждём Mac…");
+            renderMacSteps(0, "mac", null);
+            setMacStatus(silent ? "warn" : "busy", silent ? noAnswer : "Отправляю команду на Mac…");
         } else if (st.cmd_status === "installed") {
-            finishMacCommand("ok", "Установлено ✓" + (st.cmd_note ? ". " + st.cmd_note : ""));
+            finishMacCommand(5, null, null, "ok", "Установлено ✓" + (st.cmd_note ? ". " + st.cmd_note : ""));
         } else if (st.cmd_status === "error") {
-            finishMacCommand("error", "Не установлено: " + (st.cmd_error || "Mac сообщил об ошибке"));
+            const failed = stepIndex(st.failed_step) >= 0 ? st.failed_step : guessFailedStep(st);
+            finishMacCommand(stepIndex(failed), null, failed, "error", "Не установлено: " + (st.cmd_error || "Mac сообщил об ошибке"));
         } else if (st.cmd_status === "installing") {
-            setMacStatus("busy", "Устанавливаю… не отключайте кабель");
+            renderMacSteps(3, "install", null);
+            setMacStatus("busy", "Идёт установка, не отключайте кабель");
+        } else if (st.cmd_status === "waiting") {
+            const stale = Date.now() - macCommandSentAt > MAC_WAIT_STALE_MS;
+            const stuck = "Mac долго не отвечает — проверьте, что на нём запущен скрипт";
+            if (st.wait_for === "trust") {
+                renderMacSteps(2, "trust", null);
+                setMacStatus("busy", stale ? stuck : "Жду: на iPhone нажмите «Доверять» этому компьютеру");
+            } else {
+                renderMacSteps(1, "cable", null);
+                setMacStatus(stale ? "warn" : "busy", stale ? stuck : "Жду подключения iPhone кабелем к Macу");
+            }
         } else {
-            setMacStatus(silent ? "warn" : "busy", silent ? noAnswer : "Ждём Mac…");
+            renderMacSteps(0, "mac", null);
+            setMacStatus(silent ? "warn" : "busy", silent ? noAnswer : "Команда отправлена, ждём Mac…");
         }
     }
 
@@ -1100,11 +1251,12 @@
         macPollTimer = setInterval(tick, MAC_POLL_MS);
     }
 
-    function finishMacCommand(kind, text) {
+    function finishMacCommand(doneCount, activeStep, failedStep, kind, text) {
         stopMacPolling();
         macCommandSentAt = 0;
         const btn = document.getElementById("macInstallBtn");
         if (btn) btn.disabled = false;
+        renderMacSteps(doneCount, activeStep, failedStep);
         setMacStatus(kind, text);
     }
 
@@ -1112,10 +1264,11 @@
         macCommandId = makeCommandId();
         macCommandSentAt = Date.now();
         btn.disabled = true;
+        renderMacSteps(0, "mac", null);
         setMacStatus("busy", "Отправляю команду…");
         writeGistStatus({ cmd: "install_app", cmd_id: macCommandId, app_id: appId, cmd_status: "pending" })
             .then(() => startMacPolling())
-            .catch(err => finishMacCommand("error", err.message));
+            .catch(err => finishMacCommand(0, null, null, "error", err.message));
     }
 
     function refreshMacPanel() {
@@ -1135,6 +1288,7 @@
             startMacPolling();
         } else {
             stopMacPolling();
+            renderMacSteps(0, null, null);
             setMacStatus("warn", "Нужен токен GitHub с правом Gists: Read and write (как получить — в FAQ). Он хранится только в этом браузере.");
         }
     }
@@ -1149,7 +1303,36 @@
 
         const desc = document.createElement("div");
         desc.className = "mac-desc";
-        desc.textContent = "Подключите iPhone кабелем к Macу, где запущен mac_usb_watcher.py, и нажмите на телефоне «Доверять».";
+        desc.textContent = "iPhone подключается кабелем к Macу с запущенным скриптом mac_usb_watcher.py. Ход установки виден по шагам.";
+
+        const steps = document.createElement("ol");
+        steps.className = "steps";
+        steps.id = "macSteps";
+        MAC_STEPS.forEach(step => {
+            const item = document.createElement("li");
+            item.className = "step";
+            item.dataset.step = step.id;
+            item.dataset.state = "pending";
+
+            const icon = document.createElement("span");
+            icon.className = "step-icon";
+
+            const label = document.createElement("span");
+            label.className = "step-label";
+            label.textContent = step.label;
+
+            const dots = document.createElement("span");
+            dots.className = "dots";
+            dots.setAttribute("aria-hidden", "true");
+            for (let i = 0; i < 3; i++) {
+                dots.appendChild(document.createElement("i"));
+            }
+
+            item.appendChild(icon);
+            item.appendChild(label);
+            item.appendChild(dots);
+            steps.appendChild(item);
+        });
 
         const status = document.createElement("div");
         status.className = "mac-status";
@@ -1194,6 +1377,7 @@
 
         box.appendChild(title);
         box.appendChild(desc);
+        box.appendChild(steps);
         box.appendChild(status);
         box.appendChild(btnInstall);
         box.appendChild(btnToken);
